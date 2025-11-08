@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kronikarz — prosty CMS</title>
+  <style>
+    :root{--bg:#f5f7fb;--card:#fff;--accent:#1f6feb;--muted:#6b7280}
+    *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    html,body{height:100%;margin:0;background:var(--bg);color:#0f172a}
+    header{background:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 0 rgba(2,6,23,.06)}
+    .brand{font-weight:700;color:var(--accent)}
+    .container{max-width:980px;margin:26px auto;padding:0 18px}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 8px 24px rgba(2,6,23,.06)}
+    .search{width:100%;padding:10px;border-radius:10px;border:1px solid #e6eef7}
+    .posts .post{background:#fff;border:1px solid #eef2f7;padding:12px;border-radius:10px;margin-bottom:12px}
+    .muted{color:var(--muted);font-size:13px}
+    button{background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+    .ghost{background:transparent;color:var(--accent);border:1px solid #dbeafe}
+    input[type="text"], input[type="password"], textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef7}
+    .file-preview{display:block;height:120px;object-fit:cover;border-radius:8px;border:1px dashed #e6eef7;margin-top:8px;width:100%}
+    .small{font-size:12px;color:var(--muted)}
+    .row{display:flex;gap:10px;align-items:center}
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.45);z-index:60}
+    .modal .box{width:420px;max-width:calc(100% - 32px);background:#fff;border-radius:12px;padding:16px;box-shadow:0 12px 40px rgba(2,6,23,.3)}
+    .top-login-btn{font-size:14px;padding:8px 12px;background:transparent;color:var(--accent);border:1px solid #dbeafe;border-radius:8px;cursor:pointer}
+    footer{text-align:center;padding:14px 0;color:#6b7280;font-size:13px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Kronikarz</div>
+    <div class="row">
+      <div id="status" class="small muted">Nie zalogowano</div>
+      <button id="btn-open-login" class="top-login-btn" style="margin-left:12px">Zaloguj się jako administrator</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid">
+      <section>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <h2>Wpisy</h2>
+              <div class="muted small">Publiczne artykuły</div>
+            </div>
+            <div style="width:320px">
+              <input id="search" class="search" placeholder="Szukaj po tytule lub treści..." />
+            </div>
+          </div>
+
+          <div id="posts" class="posts" style="margin-top:12px"></div>
+          <div id="empty" class="muted" style="margin-top:12px;display:none">Brak wpisów — zaloguj się jako admin i dodaj pierwszy artykuł.</div>
+        </div>
+      </section>
+
+      <aside>
+        <div class="card">
+          <h3>Panel administracyjny</h3>
+          <div id="info" style="margin-top:10px">
+            <div class="small muted">Panel ukryty — użyj przycisku w prawym górnym rogu, aby się zalogować.</div>
+            <div class="small muted" style="margin-top:8px">Dane przechowywane lokalnie w przeglądarce (localStorage).</div>
+          </div>
+
+          <div id="adminArea" style="display:none;margin-top:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div class="small muted">Zalogowany jako</div>
+                <div id="who" style="font-weight:600;margin-top:4px">—</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <button id="btn-logout" class="ghost">Wyloguj</button>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;display:flex;gap:8px;">
+              <button id="btn-change-username" class="ghost">Zmień nazwę użytkownika</button>
+              <button id="btn-change-pass" class="ghost">Zmień hasło</button>
+            </div>
+
+            <form id="postForm" style="margin-top:12px">
+              <label class="small">Tytuł</label>
+              <input id="title" type="text" placeholder="Tytuł wpisu" required />
+              <label class="small" style="margin-top:8px">Treść</label>
+              <textarea id="content" rows="6" placeholder="Treść wpisu" required></textarea>
+              <label class="small" style="margin-top:8px">Obraz (opcjonalnie, sugerowane max 1.5 MB)</label>
+              <input id="image" type="file" accept="image/*" />
+              <img id="preview" class="file-preview" style="display:none" alt="Podgląd obrazu" />
+              <div style="display:flex;gap:8px;margin-top:10px">
+                <button type="submit">Zapisz wpis</button>
+                <button id="btn-clear-all" type="button" class="ghost">Usuń wszystkie</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="loginModal" class="modal" aria-hidden="true">
+    <div class="box" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <h3 id="loginTitle">Logowanie administratora</h3>
+      <form id="loginForm" style="margin-top:8px">
+        <label class="small">Nazwa użytkownika</label>
+        <input id="loginUser" type="text" autocomplete="username" />
+        <label class="small" style="margin-top:8px">Hasło</label>
+        <input id="loginPass" type="password" autocomplete="current-password" />
+        <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+          <button type="button" id="btn-cancel-login" class="ghost">Anuluj</button>
+          <button type="submit">Zaloguj</button>
+        </div>
+      </form>
+      <div style="margin-top:10px" class="small muted">Konto i wpisy są zapisywane lokalnie w przeglądarce.</div>
+    </div>
+  </div>
+
+  <footer>
+    Created by Radosław Baczyński 
+  </footer>
+
+   <footer>
+     Kronikarz Krzysztof Juszczak
+  </footer>
+
+  <script>
+    const LS_ADMIN = 'kron_admin_v6';
+    const LS_POSTS = 'kron_posts_v6';
+    const DEFAULT_ADMIN = { user: 'admin', pass: 'admin123' };
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const nl2br = s => esc(s).replace(/\n/g,'<br/>');
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+
+    function getAdmin(){ try { return JSON.parse(localStorage.getItem(LS_ADMIN) || 'null'); } catch { return null; } }
+    function setAdmin(a){ localStorage.setItem(LS_ADMIN, JSON.stringify(a)); }
+    function getPosts(){ try { return JSON.parse(localStorage.getItem(LS_POSTS) || '[]'); } catch { return []; } }
+    function setPosts(p){ localStorage.setItem(LS_POSTS, JSON.stringify(p)); }
+
+    if (!getAdmin()) setAdmin(DEFAULT_ADMIN);
+
+    const status = $('status'), btnOpen = $('btn-open-login'), loginModal = $('loginModal');
+    const loginForm = $('loginForm'), loginUser = $('loginUser'), loginPass = $('loginPass'), btnCancel = $('btn-cancel-login');
+    const adminArea = $('adminArea'), who = $('who'), btnLogout = $('btn-logout');
+    const btnChangeUser = $('btn-change-username'), btnChangePass = $('btn-change-pass');
+    const postsEl = $('posts'), emptyEl = $('empty'), search = $('search');
+    const postForm = $('postForm'), titleInput = $('title'), contentInput = $('content');
+    const imageInput = $('image'), preview = $('preview'), btnClearAll = $('btn-clear-all');
+
+    let session = null;
+
+    function renderPosts(q='') {
+      const query = String(q || '').toLowerCase();
+      const list = getPosts().slice().sort((a,b)=> b.created - a.created).filter(p => (p.title + ' ' + p.content).toLowerCase().includes(query));
+      postsEl.innerHTML = '';
+      if (!list.length) { emptyEl.style.display = ''; return; } else emptyEl.style.display = 'none';
+      list.forEach(p => {
+        const div = document.createElement('div'); div.className = 'post';
+        div.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div style="max-width:75%"><h3 style="margin:0">${esc(p.title)}</h3>
+              <div class="muted small" style="margin-top:6px">${new Date(p.created).toLocaleString()}</div></div>
+            ${session ? `<div style="display:flex;gap:8px"><button class="ghost" data-edit="${p.id}">Edytuj</button><button class="ghost" data-del="${p.id}">Usuń</button></div>` : ''}
+          </div>
+          <div style="margin-top:10px">${nl2br(p.content)}</div>
+          ${p.image ? `<img src="${p.image}" alt="img" />` : ''}
+        `;
+        postsEl.appendChild(div);
+      });
+
+      postsEl.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{
+        const id = b.getAttribute('data-del'); if (!confirm('Usuń ten wpis?')) return;
+        setPosts(getPosts().filter(x=>x.id!==id)); renderPosts(search.value);
+      }));
+      postsEl.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{
+        const id = b.getAttribute('data-edit'); const p = getPosts().find(x=>x.id===id); if (!p) return;
+        titleInput.value = p.title; contentInput.value = p.content;
+        if (p.image){ preview.src = p.image; preview.style.display = 'block'; } else preview.style.display = 'none';
+        postForm.dataset.edit = id; window.scrollTo({top:0,behavior:'smooth'});
+      }));
+    }
+
+    function updateUI(){
+      const logged = !!session;
+      status.textContent = logged ? `Zalogowano: ${session.user}` : 'Nie zalogowano';
+      adminArea.style.display = logged ? '' : 'none';
+      who.textContent = logged ? session.user : '—';
+      renderPosts(search.value);
+    }
+
+    function login(u,p){
+      const a = getAdmin();
+      if (a && a.user === u && a.pass === p){ session = { user: u }; updateUI(); return true; }
+      return false;
+    }
+    function logout(){ session = null; delete postForm.dataset.edit; postForm.reset(); preview.style.display='none'; updateUI(); }
+
+    // modal handlers
+    btnOpen.addEventListener('click', ()=>{ loginModal.style.display = 'flex'; loginModal.setAttribute('aria-hidden','false'); loginUser.focus(); });
+    btnCancel.addEventListener('click', ()=>{ loginModal.style.display = 'none'; loginModal.setAttribute('aria-hidden','true'); loginForm.reset(); });
+    loginModal.addEventListener('click', e => { if (e.target === loginModal) btnCancel.click(); });
+
+    loginForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const u = loginUser.value.trim(), p = loginPass.value;
+      if (!u || !p){ alert('Wypełnij pola'); return; }
+      if (login(u,p)){
+        loginModal.style.display = 'none'; loginForm.reset();
+        const a = getAdmin();
+        if (a && a.pass === DEFAULT_ADMIN.pass){
+          const np = prompt('Wykryto domyślne hasło. Podaj nowe hasło aby zabezpieczyć konto:');
+          if (np){ a.pass = np; setAdmin(a); alert('Hasło zmienione.'); }
+        }
+        alert('Zalogowano');
+      } else alert('Błędne dane logowania');
+    });
+
+    btnLogout.addEventListener('click', ()=> { if (confirm('Wylogować?')) logout(); });
+
+    btnChangePass.addEventListener('click', ()=>{
+      const cur = prompt('Podaj aktualne hasło:'); if (cur === null) return;
+      const a = getAdmin(); if (!a || a.pass !== cur){ alert('Błędne hasło.'); return; }
+      const np = prompt('Podaj nowe hasło:'); if (!np){ alert('Anulowano'); return; }
+      a.pass = np; setAdmin(a); alert('Hasło zmienione.');
+    });
+
+    btnChangeUser.addEventListener('click', ()=>{
+      const cur = prompt('Podaj aktualne hasło aby zmienić nazwę użytkownika:'); if (cur === null) return;
+      const a = getAdmin(); if (!a || a.pass !== cur){ alert('Błędne hasło.'); return; }
+      const nu = prompt('Podaj nową nazwę użytkownika:'); if (!nu){ alert('Anulowano'); return; }
+      a.user = nu; setAdmin(a);
+      if (session) { session.user = nu; updateUI(); }
+      alert('Nazwa użytkownika zmieniona.');
+    });
+
+    imageInput.addEventListener('change', ()=>{
+      const f = imageInput.files && imageInput.files[0]; if (!f){ preview.style.display='none'; return; }
+      if (f.size > 1.5*1024*1024) { if (!confirm('Plik >1.5MB. Zapis może się nie powieść. Kontynuować?')) { imageInput.value=''; preview.style.display='none'; return; } }
+      const r = new FileReader(); r.onload = ()=>{ preview.src = r.result; preview.style.display='block'; }; r.readAsDataURL(f);
+    });
+
+    postForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      if (!session){ alert('Zaloguj się jako administrator'); return; }
+      const title = titleInput.value.trim(), content = contentInput.value.trim();
+      if (!title || !content){ alert('Wypełnij tytuł i treść'); return; }
+      const file = imageInput.files && imageInput.files[0];
+      const save = (imgData) => {
+        const posts = getPosts();
+        if (postForm.dataset.edit){
+          const id = postForm.dataset.edit;
+          const updated = posts.map(p => p.id === id ? { ...p, title, content, image: imgData, created: p.created } : p);
+          setPosts(updated); delete postForm.dataset.edit;
+        } else {
+          posts.push({ id: uid(), title, content, image: imgData, created: Date.now() });
+          setPosts(posts);
+        }
+        postForm.reset(); preview.style.display='none'; renderPosts(search.value);
+      };
+      if (file){ const reader = new FileReader(); reader.onload = ()=> save(reader.result); reader.readAsDataURL(file); }
+      else {
+        if (postForm.dataset.edit){ const id = postForm.dataset.edit; const prev = getPosts().find(p=>p.id===id); save(prev?prev.image:null); }
+        else save(null);
+      }
+    });
+
+    $('btn-clear-all').addEventListener('click', ()=> { if (!confirm('Usunąć wszystkie wpisy?')) return; setPosts([]); renderPosts(search.value); });
+    search.addEventListener('input', e => renderPosts(e.target.value));
+
+    renderPosts(); updateUI();
+
+    // debug helpers
+    window._kron = { getAdmin, setAdmin, getPosts, setPosts };
+  </script>
+</body>
+</html>
